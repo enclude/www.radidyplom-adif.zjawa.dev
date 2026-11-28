@@ -454,6 +454,7 @@ if (isset($_GET['page']) && $_GET['page'] === 'stats') {
 </div>
 <footer>Stworzono przez <strong>Zjawa.IT</strong> &mdash;
   <a href="https://github.com/enclude/www.radidyplom-adif.zjawa.dev" target="_blank" rel="noopener">GitHub</a>
+  <?php if ($d = last_commit_date()): ?> &mdash; wersja z <?= htmlspecialchars($d) ?><?php endif; ?>
 </footer>
 <script>
 let chart = null;
@@ -558,6 +559,22 @@ $ses_id   = trim($_POST['ses_id']   ?? '');
 
 function warsaw_ts(): string {
     return (new DateTime('now', new DateTimeZone('Europe/Warsaw')))->format('YmdHis');
+}
+
+// Data ostatniego commitu (Europe/Warsaw): APP_COMMIT_DATE (env, ISO 8601) → git log → pusty string.
+function last_commit_date(): string {
+    static $cached = null;
+    if ($cached !== null) return $cached;
+    $iso = getenv('APP_COMMIT_DATE') ?: '';
+    if ($iso === '' && is_dir(__DIR__ . '/.git') && function_exists('shell_exec')) {
+        $iso = trim((string) @shell_exec('git -C ' . escapeshellarg(__DIR__) . ' log -1 --format=%cI 2>/dev/null'));
+    }
+    try {
+        $cached = $iso === '' ? '' : (new DateTime($iso))->setTimezone(new DateTimeZone('Europe/Warsaw'))->format('Y-m-d H:i');
+    } catch (Exception) {
+        $cached = '';
+    }
+    return $cached;
 }
 
 function curl_get(string $url): array {
@@ -763,6 +780,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $callsign && $ses_id) {
   <a href="https://github.com/enclude/www.radidyplom-adif.zjawa.dev" target="_blank" rel="noopener">GitHub</a>
   &mdash;
   <a href="?page=stats">Statystyki</a>
+  <?php if ($d = last_commit_date()): ?> &mdash; wersja z <?= htmlspecialchars($d) ?><?php endif; ?>
 </footer>
 
 <script>
