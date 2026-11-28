@@ -100,6 +100,16 @@ port: 80
 
 Zalecane: zablokowanie `/app/stats.db` przez nginx (`deny all` dla `*.db`).
 
+### Data ostatniego commitu w stopce
+
+`last_commit_date()` w `index.php` wyświetla w stopce „wersja z YYYY-MM-DD HH:MM” (strefa Europe/Warsaw). Źródła, w kolejności:
+
+1. zmienna środowiskowa `APP_COMMIT_DATE` — data w formacie ISO 8601, np. `git log -1 --format=%cI`,
+2. `git log -1` w katalogu aplikacji (gdy istnieje `.git` i dostępny jest `git`),
+3. brak źródła → fragment z datą się nie wyświetla.
+
+Obraz `webdevops/php-nginx:8.3-alpine` zwykle nie zawiera `.git` ani `git`, więc na produkcji trzeba ustawić `APP_COMMIT_DATE` przy buildzie/deployu.
+
 ## Pliki projektu
 
 ```
