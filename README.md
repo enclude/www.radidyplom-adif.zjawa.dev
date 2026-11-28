@@ -17,8 +17,8 @@ Narzędzie webowe do eksportu łączności z [radiodyplom.pl](https://radiodyplo
 ## Uruchomienie (Docker)
 
 ```bash
-mkdir -p /opt/nginx/radidyplom-adif.zjawa.dev
-cp index.php favicon.svg /opt/nginx/radidyplom-adif.zjawa.dev/
+git clone https://github.com/enclude/www.radidyplom-adif.zjawa.dev.git /opt/nginx/radidyplom-adif.zjawa.dev
+chown -R 1000:1000 /opt/nginx/radidyplom-adif.zjawa.dev
 
 docker run -d \
   --name radidyplom-adif_zjawa_dev \
@@ -29,6 +29,16 @@ docker run -d \
 
 Strona dostępna pod: `http://localhost:8135/`  
 Statystyki: `http://localhost:8135/?page=stats`
+
+### Aktualizacja (deploy)
+
+Wdrożenie = `git pull` w katalogu zamontowanym do kontenera:
+
+```bash
+cd /opt/nginx/radidyplom-adif.zjawa.dev && git pull
+```
+
+W stopce strony widać wersję wdrożenia (hash z linkiem do commita i data commitu), odczytaną wprost z katalogu `.git`. Bez `.git` (np. kopia plików) wersja się nie wyświetla.
 
 ## Uruchomienie lokalne (PHP CLI)
 
@@ -63,6 +73,15 @@ Bez tego zapis `stats.db` zakończy się błędem `unable to open database file`
 3. `/tmp/radiodyplom_stats.db` (fallback — ginie po restarcie kontenera)
 
 ## Bezpieczeństwo
+
+Ponieważ katalog aplikacji zawiera `.git`, nginx musi blokować do niego dostęp przez HTTP (analogicznie do `stats.db`):
+
+```nginx
+location ~ /\. {
+    deny all;
+    return 403;
+}
+```
 
 Plik `stats.db` jest dostępny jako plik statyczny przez nginx. Zaleca się zablokowanie dostępu do niego przez konfigurację nginx:
 

@@ -100,15 +100,15 @@ port: 80
 
 Zalecane: zablokowanie `/app/stats.db` przez nginx (`deny all` dla `*.db`).
 
-### Data ostatniego commitu w stopce
+### Wersja wdrożenia w stopce
 
-`last_commit_date()` w `index.php` wyświetla w stopce „wersja z YYYY-MM-DD HH:MM” (strefa Europe/Warsaw). Źródła, w kolejności:
+`app_version()` / `app_version_html()` w `index.php` pokazują w stopce „wersja `abc1234` z YYYY-MM-DD HH:MM” (link do commita na GitHubie, strefa Europe/Warsaw). Dane czytane wprost z `.git` czystym PHP (bez binarki `git`):
 
-1. zmienna środowiskowa `APP_COMMIT_DATE` — data w formacie ISO 8601, np. `git log -1 --format=%cI`,
-2. `git log -1` w katalogu aplikacji (gdy istnieje `.git` i dostępny jest `git`),
-3. brak źródła → fragment z datą się nie wyświetla.
+- hash: `.git/HEAD` → ref → `packed-refs` (po `git gc`),
+- data commitu: linia `committer` z luźnego obiektu (`.git/objects/xx/...`, `gzuncompress`). Obiekty spakowane nie są czytane — wtedy fallback na `filemtime` refa i napis „wdrożono …” (czas wdrożenia, nie commitu),
+- brak `.git` → brak wersji w stopce.
 
-Obraz `webdevops/php-nginx:8.3-alpine` zwykle nie zawiera `.git` ani `git`, więc na produkcji trzeba ustawić `APP_COMMIT_DATE` przy buildzie/deployu.
+Deploy = `git pull` w katalogu zamontowanym do kontenera (tak samo jak w piro-kalkulator). Nginx powinien blokować HTTP do `/.git` (`location ~ /\.  { deny all; }`). Nie wprowadzać GitHub Actions commitujących plik wersji ani zmiennej `APP_COMMIT_DATE` — świadomie zrezygnowano.
 
 ## Pliki projektu
 

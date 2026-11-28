@@ -454,7 +454,7 @@ if (isset($_GET['page']) && $_GET['page'] === 'stats') {
 </div>
 <footer>Stworzono przez <strong>Zjawa.IT</strong> &mdash;
   <a href="https://github.com/enclude/www.radidyplom-adif.zjawa.dev" target="_blank" rel="noopener">GitHub</a>
-  <?php if ($d = last_commit_date()): ?> &mdash; wersja z <?= htmlspecialchars($d) ?><?php endif; ?>
+  <?= app_version_html() ?>
 </footer>
 <script>
 let chart = null;
@@ -561,20 +561,57 @@ function warsaw_ts(): string {
     return (new DateTime('now', new DateTimeZone('Europe/Warsaw')))->format('YmdHis');
 }
 
-// Data ostatniego commitu (Europe/Warsaw): APP_COMMIT_DATE (env, ISO 8601) → git log → pusty string.
-function last_commit_date(): string {
-    static $cached = null;
-    if ($cached !== null) return $cached;
-    $iso = getenv('APP_COMMIT_DATE') ?: '';
-    if ($iso === '' && is_dir(__DIR__ . '/.git') && function_exists('shell_exec')) {
-        $iso = trim((string) @shell_exec('git -C ' . escapeshellarg(__DIR__) . ' log -1 --format=%cI 2>/dev/null'));
+// Wersja wdrożenia czytana wprost z .git (deploy = git pull; bez binarki git).
+// Zwraca ['hash' => ..., 'ts' => int|null, 'exact' => bool] albo null (brak .git).
+// ts = czas commitu z luźnego obiektu; gdy obiekt jest spakowany — mtime refa (czas wdrożenia, exact=false).
+function app_version(): ?array {
+    static $cached = false;
+    if ($cached !== false) return $cached;
+    $cached = null;
+    $gitDir = __DIR__ . '/.git';
+    $head = @file_get_contents($gitDir . '/HEAD');
+    if ($head === false) return null;
+    $head = trim($head);
+    $hash = '';
+    $mtime = false;
+    if (str_starts_with($head, 'ref:')) {
+        $refName = trim(substr($head, 4));
+        $refPath = $gitDir . '/' . $refName;
+        $ref = @file_get_contents($refPath);
+        if ($ref !== false) {
+            $hash  = trim($ref);
+            $mtime = @filemtime($refPath);
+        } else {
+            $packed = @file_get_contents($gitDir . '/packed-refs');
+            if ($packed !== false && preg_match('/^([0-9a-f]{40})\s+' . preg_quote($refName, '/') . '$/m', $packed, $m)) {
+                $hash = $m[1];
+            }
+        }
+    } else {
+        $hash  = $head; // detached HEAD
+        $mtime = @filemtime($gitDir . '/HEAD');
     }
-    try {
-        $cached = $iso === '' ? '' : (new DateTime($iso))->setTimezone(new DateTimeZone('Europe/Warsaw'))->format('Y-m-d H:i');
-    } catch (Exception) {
-        $cached = '';
+    if (!preg_match('/^[0-9a-f]{40}$/', $hash)) return null;
+
+    $ts = null;
+    $raw = @file_get_contents($gitDir . '/objects/' . substr($hash, 0, 2) . '/' . substr($hash, 2));
+    $obj = $raw !== false ? @gzuncompress($raw) : false;
+    if ($obj !== false && preg_match('/^committer .*? (\d+) [+-]\d{4}$/m', $obj, $m)) {
+        $ts = (int) $m[1];
     }
-    return $cached;
+    return $cached = ['hash' => $hash, 'ts' => $ts ?? ($mtime ?: null), 'exact' => $ts !== null];
+}
+
+function app_version_html(): string {
+    $v = app_version();
+    if (!$v) return '';
+    $url = 'https://github.com/enclude/www.radidyplom-adif.zjawa.dev/commit/' . $v['hash'];
+    $out = ' &mdash; wersja <a href="' . $url . '" target="_blank" rel="noopener">' . substr($v['hash'], 0, 7) . '</a>';
+    if ($v['ts']) {
+        $d = (new DateTime('@' . $v['ts']))->setTimezone(new DateTimeZone('Europe/Warsaw'))->format('Y-m-d H:i');
+        $out .= ($v['exact'] ? ' z ' : ', wdrożono ') . $d;
+    }
+    return $out;
 }
 
 function curl_get(string $url): array {
@@ -780,7 +817,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $callsign && $ses_id) {
   <a href="https://github.com/enclude/www.radidyplom-adif.zjawa.dev" target="_blank" rel="noopener">GitHub</a>
   &mdash;
   <a href="?page=stats">Statystyki</a>
-  <?php if ($d = last_commit_date()): ?> &mdash; wersja z <?= htmlspecialchars($d) ?><?php endif; ?>
+  <?= app_version_html() ?>
 </footer>
 
 <script>
