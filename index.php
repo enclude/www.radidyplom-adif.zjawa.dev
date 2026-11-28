@@ -583,24 +583,35 @@ function fetch_session_ids(string $callsign): array|string {
 }
 
 function fetch_qsos(string $callsign, int $ses_id): array {
-    // API ignoruje limit > 100 (per_page=100), więc trzeba iterować po stronach
-    $qsos       = [];
-    $page       = 1;
-    $totalPages = 1;
-    do {
-        $url = sprintf(
-            'https://radiodyplom.pl/ajax_participant_qso.php?ses_id=%d&callsign=%s&page=%d&limit=1000',
-            $ses_id, urlencode($callsign), $page
-        );
-        [$response, $httpCode, $curlError] = curl_get($url);
-        if ($curlError || $httpCode !== 200) break;
-        $data  = json_decode($response, true);
-        $batch = $data['qso'] ?? $data['qsos'] ?? $data['data'] ?? [];
-        if (!$batch) break;
-        $qsos       = array_merge($qsos, $batch);
-        $totalPages = (int) ($data['pagination']['total_pages'] ?? 1);
-        $page++;
-    } while ($page <= $totalPages && $page <= 100);
+    // ajax_participant_qso.php został usunięty (404) — QSO są teraz w HTML-u
+    // zwracanym w polu "html" przez get_participant_details.php (jedna odpowiedź, bez paginacji)
+    $url = sprintf(
+        'https://radiodyplom.pl/get_participant_details.php?ses_id=%d&callsign=%s',
+        $ses_id, urlencode($callsign)
+    );
+    [$response, $httpCode, $curlError] = curl_get($url);
+    if ($curlError || $httpCode !== 200) return [];
+    $html = json_decode($response, true)['html'] ?? '';
+    if ($html === '' || !preg_match_all('/<tr[^>]*data-datetime="([^"]+)"[^>]*>(.*?)<\/tr>/s', $html, $rows, PREG_SET_ORDER)) {
+        return [];
+    }
+    $cell = static fn(string $label, string $tr): string =>
+        preg_match('/<td data-label="' . $label . '"[^>]*>(.*?)<\/td>/s', $tr, $c)
+            ? trim(html_entity_decode(strip_tags($c[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'))
+            : '';
+    $qsos = [];
+    foreach ($rows as $r) {
+        [$date, $time] = array_pad(explode(' ', $r[1], 2), 2, '');
+        $qsos[] = [
+            'qso_date' => $date,
+            'time_on'  => $time,
+            'callsign' => $cell('Znak', $r[2]),
+            'operator' => $cell('Stacja', $r[2]),
+            'band'     => $cell('Pasmo', $r[2]),
+            'mode'     => $cell('Emisja', $r[2]),
+            'points'   => (int) $cell('Punkty', $r[2]),
+        ];
+    }
     return $qsos;
 }
 

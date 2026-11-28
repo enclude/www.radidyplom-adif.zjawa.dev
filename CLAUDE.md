@@ -28,32 +28,18 @@ Aby przejść, każde zapytanie curl MUSI wysyłać oba nagłówki naraz:
 - przeglądarkowy `User-Agent` (stała `HTTP_USER_AGENT`)
 - `Accept-Language: pl-PL,pl;q=0.9,en;q=0.8` — **brak tego nagłówka = blokada**, sam UA nie wystarcza
 
-`ajax_participant_qso.php` (JSON) nie jest objęty blokadą, ale dla spójności wysyłamy te same nagłówki.
+`get_participant_details.php` nie jest objęty blokadą, ale dla spójności wysyłamy te same nagłówki.
 
 - `myAwards.php?callsign=X` — zwraca HTML ze strukturą sesji (scraping regexem)
-- `ajax_participant_qso.php?ses_id=X&callsign=Y&page=1&limit=1000` — zwraca JSON z łączności. Uwaga: serwer ignoruje `limit` powyżej 100 (`per_page` zawsze 100) — `fetch_qsos()` iteruje po stronach wg `pagination.total_pages`
+- `get_participant_details.php?ses_id=X&callsign=Y` — zwraca JSON `{"html": "..."}`; w HTML jest tabela `participant-qso-table` z wszystkimi QSO uczestnika w sesji (bez paginacji). `fetch_qsos()` parsuje regexem wiersze `<tr data-datetime="YYYY-MM-DD HH:MM:SS">` i komórki `data-label` (Znak, Stacja, Pasmo, Emisja, Punkty).
+- ~~`ajax_participant_qso.php`~~ — **usunięty przez radiodyplom.pl (HTTP 404, 2026-11)**; stąd błąd „Brak łączności w odpowiedzi”.
 
-### Struktura JSON z ajax_participant_qso.php
+### Struktura wyniku fetch_qsos()
+Tablica rekordów (RST i komentarz nie są już dostępne, więc nie trafiają do ADIF):
 ```json
-{
-  "qso": [
-    {
-      "id": 123,
-      "qso_date": "2026-05-15",
-      "time_on": "18:36:21",
-      "callsign": "SP3M",
-      "operator": "SQ8BWA",
-      "band": "70cm",
-      "mode": "DMR",
-      "report_sent": "59",
-      "report_received": "59",
-      "comment": "",
-      "points": 5
-    }
-  ],
-  "pagination": { "current_page": 1, "total_pages": 1, "total_qso": 35, "per_page": 100 }
-}
+{ "qso_date": "2026-10-04", "time_on": "20:42:06", "callsign": "SP3M", "operator": "LB4JJ", "band": "2m", "mode": "FM", "points": 1 }
 ```
+Tabela zawiera też QSO niepunktowane (`data-valid="0"`).
 
 ### Parsowanie myAwards.php
 
